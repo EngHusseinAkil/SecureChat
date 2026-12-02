@@ -1,0 +1,57 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "SecureChat: Server",
+            "type": "shell",
+            "command": "${command:python.interpreterPath}",
+            "args": ["server.py"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "isBackground": true,
+            "problemMatcher": [],
+            "presentation": { "panel": "dedicated", "reveal": "always", "group": "securechat" }
+        },
+        {
+            "label": "SecureChat: Client",
+            "type": "shell",
+            "command": "${command:python.interpreterPath}",
+            "args": ["client.py"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "isBackground": true,
+            "problemMatcher": [],
+            "presentation": { "panel": "dedicated", "reveal": "silent", "group": "securechat" }
+        },
+        {
+            "label": "SecureChat: Client 2",
+            "type": "shell",
+            "command": "${command:python.interpreterPath}",
+            "args": ["client.py"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "isBackground": true,
+            "problemMatcher": [],
+            "presentation": { "panel": "dedicated", "reveal": "silent", "group": "securechat" }
+        },
+        {
+            "label": "SecureChat: Client 3",
+            "type": "shell",
+            "command": "${command:python.interpreterPath}",
+            "args": ["client.py"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "isBackground": true,
+            "problemMatcher": [],
+            "presentation": { "panel": "dedicated", "reveal": "silent", "group": "securechat" }
+        },
+        {
+            "label": "SecureChat: Demo (server + 3 clients)",
+            "dependsOn": [
+                "SecureChat: Server",
+                "SecureChat: Client",
+                "SecureChat: Client 2",
+                "SecureChat: Client 3"
+            ],
+            "dependsOrder": "parallel",
+            "problemMatcher": [],
+            "group": { "kind": "build", "isDefault": true }
+        }
+    ]
+}

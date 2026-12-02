@@ -1,0 +1,18 @@
+# --- private data: NEVER commit ---
+# accounts, password hashes, encrypted messages
+server_data.json
+server_data.json.tmp
+# old version's account file
+users.json
+# your saved server address / username
+client_settings.json
+
+# --- build output ---
+dist/
+__pycache__/
+*.pyc
+
+# --- editors / tools ---
+.qodo/
+.idea/
+*.log
