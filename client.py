@@ -1,7 +1,7 @@
 """
 client.py  -  SecureChat client with a graphical window (Tkinter)
 ==================================================================
-Runs on Windows / Linux / macOS, and on Android with the Pydroid 3 app.
+Runs on desktop computers: Windows (and also Linux / macOS).
 
 Create account:
   1. The password is turned into two keys with PBKDF2-SHA256 (on THIS device):
@@ -51,7 +51,7 @@ except ImportError:
 try:  # microphone recording + playback (optional): pip install sounddevice numpy
     import numpy
     import sounddevice
-except Exception:          # not installed, or no audio system (e.g. on a phone)
+except Exception:          # not installed, or no audio system
     sounddevice = None
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -186,12 +186,8 @@ class VoiceRecorder:
         return pcm_to_wav(b"".join(self.chunks))
 
 
-_pygame_ready = None
-
-
 def play_wav(data: bytes) -> bool:
-    """Play WAV bytes without blocking. Returns False if this device cannot play sound."""
-    global _pygame_ready
+    """Play WAV bytes without blocking. Returns False if this computer cannot play sound."""
     stop_sound()
     if sounddevice is not None:
         try:
@@ -213,15 +209,7 @@ def play_wav(data: bytes) -> bool:
             return True
         except Exception:
             pass
-    try:  # e.g. Android / Pydroid 3
-        import pygame
-        if _pygame_ready is None:
-            pygame.mixer.init()
-            _pygame_ready = True
-        pygame.mixer.Sound(file=io.BytesIO(data)).play()
-        return True
-    except Exception:
-        return False
+    return False
 
 
 def stop_sound():
@@ -247,7 +235,7 @@ def prepare_image(path):
     if Image is not None:
         try:
             im = Image.open(io.BytesIO(raw))
-            im = ImageOps.exif_transpose(im)   # phone photos: keep the right rotation
+            im = ImageOps.exif_transpose(im)   # camera photos: keep the right rotation
             im.load()
         except Exception:
             raise ValueError("This file is not an image.")
@@ -408,7 +396,7 @@ class SecureChatApp:
         link.bind("<Button-1>", lambda _e: self.show_login("signin" if mode == "signup" else "signup"))
 
         hint = message or ("Your password never leaves this device - only a hash of it is sent"
-                           if mode == "signup" else "Use the same account on your laptop and phone")
+                           if mode == "signup" else "Use the same account on any of your computers")
         self.login_status = tk.Label(box, text=hint, font=FONT_SMALL, bg="white", wraplength=330,
                                      fg=RED if message else TEXT_GREY)
         self.login_status.grid(row=row + 2, column=0, columnspan=2, pady=(4, 0))
@@ -958,7 +946,7 @@ class SecureChatApp:
             if sounddevice is None:
                 return messagebox.showwarning(
                     "SecureChat", "Voice recording needs two libraries:\n\npip install sounddevice numpy\n\n"
-                                  "(On a phone, recording may not be possible - you can still listen.)")
+                                  "(You can still listen to voice messages without them.)")
             try:
                 self.recorder = VoiceRecorder()
             except Exception as e:

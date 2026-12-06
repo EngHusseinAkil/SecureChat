@@ -1,10 +1,10 @@
 """
-build_release.py  -  Build the public download files
-=====================================================
+build_release.py  -  Build the public download file
+====================================================
 
-Makes the two ZIPs that people download from GitHub Releases, with the PUBLIC
-server address already inside the app, and tells the GitHub Pages website
-which server address to show.
+Makes the ZIP that people download from GitHub Releases (the desktop app for
+Windows), with the PUBLIC server address already inside the app, and tells the
+GitHub Pages website which server address to show.
 
 Usage:
     python tools/build_release.py HOST PORT
@@ -12,7 +12,6 @@ Usage:
 
 Output:
     dist/SecureChat-Windows.zip    -> upload to a GitHub Release
-    dist/SecureChat-Android.zip    -> upload to a GitHub Release
     docs/server.json               -> commit + push (the website shows this address)
 """
 
@@ -31,11 +30,10 @@ def main():
     host, port = sys.argv[1].strip(), int(sys.argv[2])
     dist = os.path.join(ROOT, "dist")
     os.makedirs(dist, exist_ok=True)
-    for kind, name in (("windows", "SecureChat-Windows.zip"), ("android", "SecureChat-Android.zip")):
-        path = os.path.join(dist, name)
-        with open(path, "wb") as f:
-            f.write(website.build_zip(kind, host, port))
-        print(f"built {path}  ({os.path.getsize(path) // 1024} KB)")
+    path = os.path.join(dist, website.ZIP_NAME)
+    with open(path, "wb") as f:
+        f.write(website.build_zip(host, port))
+    print(f"built {path}  ({os.path.getsize(path) // 1024} KB)")
     with open(os.path.join(ROOT, "docs", "server.json"), "w", encoding="utf-8") as f:
         json.dump({"host": host, "port": port}, f)
     print(f"docs/server.json -> {host}:{port}")

@@ -39,7 +39,7 @@ try:
     from Crypto.Random import get_random_bytes
     from Crypto.Util.Padding import pad, unpad
 except ImportError:
-    try:  # same library, other package name (sometimes easier to install on phones)
+    try:  # same library, other package name (pycryptodomex)
         from Cryptodome.Cipher import AES
         from Cryptodome.Random import get_random_bytes
         from Cryptodome.Util.Padding import pad, unpad

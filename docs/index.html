@@ -6,7 +6,7 @@
 <title>SecureChat - end-to-end encrypted chat in Python</title>
 <meta name="description" content="SecureChat: a multi-client chat app over TCP with end-to-end encryption (Diffie-Hellman, RSA, AES, SHA-256). Text, photos, voice messages and stickers.">
 <meta property="og:title" content="SecureChat - end-to-end encrypted chat">
-<meta property="og:description" content="Multi-client TCP chat with Diffie-Hellman, RSA, AES and SHA-256. Photos, voice messages, stickers, groups.">
+<meta property="og:description" content="Multi-client TCP chat with Diffie-Hellman, RSA, AES and SHA-256. Photos, voice messages, stickers, groups. Desktop app for Windows.">
 <meta property="og:image" content="img/scenario.png">
 <style>
   :root {
@@ -58,12 +58,6 @@
   .card ol, .card ul { padding-left: 20px; margin: 6px 0 0; }
   .card li { margin: 3px 0; }
 
-  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-  .tab { border: 1px solid var(--line); background: white; padding: 9px 16px; border-radius: 10px; cursor: pointer;
-         font: inherit; font-weight: 600; color: var(--navy); }
-  .tab.active { background: var(--navy); color: white; border-color: var(--navy); }
-  .panel { display: none; }
-  .panel.active { display: grid; }
 
   .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .feature { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
@@ -124,15 +118,11 @@
       <div>
         <h1>Private chat for <span>our group</span>.</h1>
         <p class="lead">Messages, photos, voice messages and stickers, end-to-end encrypted.
-          Not even the server can read them. Works on Windows laptops and Android phones.</p>
+          Not even the server can read them. A desktop app for Windows.</p>
         <div class="buttons">
           <a class="btn btn-primary" id="dl-win" href="#install">
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="white" d="M0 2.8l8.2-1.1v7.9H0zm9.2-1.3L20 0v9.6H9.2zM0 10.4h8.2v7.9L0 17.2zm9.2 0H20V20l-10.8-1.5z"/></svg>
             <span>Download for Windows<small>ZIP, about 500 KB</small></span>
-          </a>
-          <a class="btn btn-ghost" id="dl-android" href="#install">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#86efac" d="M6 18c0 .6.4 1 1 1h1v3.5a1.5 1.5 0 0 0 3 0V19h2v3.5a1.5 1.5 0 0 0 3 0V19h1c.6 0 1-.4 1-1V8H6zM3.5 8A1.5 1.5 0 0 0 2 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 3.5 8zm17 0A1.5 1.5 0 0 0 19 9.5v7a1.5 1.5 0 0 0 3 0v-7A1.5 1.5 0 0 0 20.5 8zm-4.97-5.84l1.3-1.3a.5.5 0 1 0-.7-.7l-1.48 1.48A5.9 5.9 0 0 0 12 1c-.96 0-1.86.23-2.66.63L7.85.15a.5.5 0 1 0-.7.7l1.31 1.31A5.97 5.97 0 0 0 6 7h12a5.97 5.97 0 0 0-2.47-4.84zM10 5H9V4h1zm5 0h-1V4h1z"/></svg>
-            <span>Download for Android<small>for the Pydroid 3 app</small></span>
           </a>
         </div>
         <div class="server-pill" id="server-pill">Public server: <code id="srv">loading...</code> - already set inside the download</div>
@@ -145,13 +135,8 @@
 <section id="install">
   <div class="wrap">
     <h2>Start in 3 steps</h2>
-    <p class="sub">Pick your device.</p>
-    <div class="tabs" role="tablist">
-      <button class="tab active" data-panel="p-win" role="tab">Windows laptop</button>
-      <button class="tab" data-panel="p-android" role="tab">Android phone</button>
-    </div>
-
-    <div class="steps panel active" id="p-win">
+    <p class="sub">On any Windows computer.</p>
+    <div class="steps" id="p-win">
       <div class="card">
         <div class="num">1</div>
         <h3>Download and unzip</h3>
@@ -173,28 +158,8 @@
       </div>
     </div>
 
-    <div class="steps panel" id="p-android">
-      <div class="card">
-        <div class="num">1</div>
-        <h3>Install Pydroid 3</h3>
-        <p>From the Google Play Store (free). Open it, go to <b>Menu, then Pip</b>, and install
-          <b>pycryptodome</b>, <b>pillow</b> and <b>pygame</b>.</p>
-      </div>
-      <div class="card">
-        <div class="num">2</div>
-        <h3>Download and unzip</h3>
-        <p>Tap <b>Download for Android</b>, then unzip it with the Files app (into <i>Download/SecureChat</i>).</p>
-      </div>
-      <div class="card">
-        <div class="num">3</div>
-        <h3>Run and sign in</h3>
-        <p>In Pydroid 3: <b>Open</b> <i>client.py</i>, then tap the yellow <b>Run</b> button. Create an account,
-          or sign in with the one you already have. Your chat history comes with you.</p>
-      </div>
-    </div>
-
     <div class="note" style="margin-top:18px">
-      <b>Same account everywhere.</b> Use your account on the laptop <i>and</i> the phone. Signing in on one device
+      <b>Same account on every computer.</b> Sign in on your laptop or your desktop. Signing in on one computer
       signs out the other, and all your chats appear on the new one.
     </div>
   </div>
@@ -230,7 +195,7 @@
 <section id="internet">
   <div class="wrap">
     <h2>Works from anywhere</h2>
-    <p class="sub">The app connects to a public SecureChat server, so it works on any Wi-Fi or on mobile data.</p>
+    <p class="sub">The app connects to a public SecureChat server, so it works from any network.</p>
     <div class="steps">
       <div class="card"><div class="num">1</div><h3>Nothing to set up</h3>
         <p>The server address is already inside the download. Just create an account.</p></div>
@@ -279,28 +244,10 @@
   document.getElementById("gh-link").href = repoUrl;
   document.querySelectorAll(".gh-repo").forEach(function (a) { a.href = repoUrl; });
   document.getElementById("dl-win").href = repoUrl + "/releases/latest/download/SecureChat-Windows.zip";
-  document.getElementById("dl-android").href = repoUrl + "/releases/latest/download/SecureChat-Android.zip";
   // public server address (written by tools/build_release.py)
   fetch("server.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) {
     document.getElementById("srv").textContent = s.host + " : " + s.port;
   }).catch(function () { document.getElementById("srv").textContent = "see the release notes"; });
-  // tabs
-  document.querySelectorAll(".tab").forEach(function (tab) {
-    tab.addEventListener("click", function () {
-      document.querySelectorAll(".tab").forEach(function (t) { t.classList.remove("active"); });
-      document.querySelectorAll(".panel").forEach(function (p) { p.classList.remove("active"); });
-      tab.classList.add("active");
-      document.getElementById(tab.dataset.panel).classList.add("active");
-    });
-  });
-  // on an Android phone: highlight the Android download and open the Android steps
-  if (/Android/i.test(navigator.userAgent)) {
-    var a = document.getElementById("dl-android"), w = document.getElementById("dl-win");
-    a.classList.replace("btn-ghost", "btn-primary"); a.classList.add("recommended");
-    w.classList.replace("btn-primary", "btn-ghost");
-    a.parentNode.insertBefore(a, w);
-    document.querySelector('[data-panel="p-android"]').click();
-  }
 </script>
 </body>
 </html>

@@ -6,11 +6,10 @@ A small web server (Python's http.server, one thread per visitor) that runs on
 the same computer as the chat server. Friends open  http://<server-IP>:8080
 in a browser and download the app:
 
-  /                               the web page (web/index.html)
+  /                                 the web page (web/index.html)
   /download/SecureChat-Windows.zip  app + "Run SecureChat.bat" (installs libraries, starts the app)
-  /download/SecureChat-Android.zip  app + steps for Pydroid 3
 
-The ZIP files are made on the fly and contain client_settings.json with the
+SecureChat is a desktop app (Windows). The ZIP file is made on the fly and contain client_settings.json with the
 server address the visitor used to open the page -> the app is already
 pointed at the right server; they only need to create an account.
 
@@ -109,23 +108,11 @@ If it can't connect: you must be on the same Wi-Fi as the server, or have Tailsc
 running (for the internet). See the website for details.
 """
 
-ANDROID_README = """SecureChat for Android (Pydroid 3)
-==================================
-
-1. Install "Pydroid 3 - IDE for Python 3" from the Google Play Store (free).
-2. Unzip this file on the phone (e.g. with the "Files" app), into Download/SecureChat.
-3. Open Pydroid 3 -> menu -> Pip -> install:  pycryptodome   then   pillow   then   pygame
-   (if pycryptodome fails, install pycryptodomex instead)
-4. In Pydroid 3: Open (folder icon) -> Download/SecureChat/client.py -> press the yellow Run button.
-5. Create an account. The server address is already filled in:  {host} : {port}
-
-Voice messages: the phone can listen to and save them; recording works on a laptop.
-Over the internet: install the Tailscale app and sign in (see the website).
-"""
+ZIP_NAME = "SecureChat-Windows.zip"
 
 
-def build_zip(kind, host, chat_port):
-    """Make the download ZIP in memory."""
+def build_zip(host, chat_port):
+    """Make the download ZIP (desktop app for Windows) in memory."""
     buf = io.BytesIO()
     root = "SecureChat/"
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -138,11 +125,8 @@ def build_zip(kind, host, chat_port):
                     z.write(os.path.join(path, f), f"{root}{folder}/{f}")
         z.writestr(root + "requirements.txt", REQUIREMENTS)
         z.writestr(root + "client_settings.json", json.dumps({"host": host, "port": chat_port}))
-        if kind == "windows":
-            z.writestr(root + "Run SecureChat.bat", WINDOWS_BAT.replace("\n", "\r\n"))
-            z.writestr(root + "READ ME FIRST.txt", WINDOWS_README.format(host=host, port=chat_port))
-        else:
-            z.writestr(root + "READ ME FIRST.txt", ANDROID_README.format(host=host, port=chat_port))
+        z.writestr(root + "Run SecureChat.bat", WINDOWS_BAT.replace("\n", "\r\n"))
+        z.writestr(root + "READ ME FIRST.txt", WINDOWS_README.format(host=host, port=chat_port))
     return buf.getvalue()
 
 
@@ -170,11 +154,10 @@ def make_handler(chat_port):
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             host = self.visitor_host()
-            if path in ("/download/SecureChat-Windows.zip", "/download/SecureChat-Android.zip"):
-                kind = "windows" if "Windows" in path else "android"
-                data = build_zip(kind, host, chat_port)
-                print(f"[web] {self.client_address[0]} downloaded the {kind} app", flush=True)
-                return self.send_bytes(data, "application/zip", path.rsplit("/", 1)[1])
+            if path == "/download/" + ZIP_NAME:
+                data = build_zip(host, chat_port)
+                print(f"[web] {self.client_address[0]} downloaded the app", flush=True)
+                return self.send_bytes(data, "application/zip", ZIP_NAME)
             if path in PAGES:
                 file, ctype = PAGES[path]
                 full = os.path.join(APP_DIR, file)

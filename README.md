@@ -8,7 +8,7 @@ Text · Photos · Voice messages · Stickers · Groups · Friend requests · Off
 
 ![Python](https://img.shields.io/badge/Python-3.8%2B-3776AB?logo=python&logoColor=white)
 ![Crypto](https://img.shields.io/badge/crypto-DH%20%7C%20RSA%20%7C%20AES%20%7C%20SHA--256-0ea5e9)
-![Platforms](https://img.shields.io/badge/runs%20on-Windows%20%7C%20Android-16a34a)
+![Platform](https://img.shields.io/badge/desktop-Windows-16a34a)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 <img src="screenshots/4_group_chat.png" width="720" alt="SecureChat group chat">
@@ -20,7 +20,7 @@ Text · Photos · Voice messages · Stickers · Groups · Friend requests · Off
 ## About
 
 SecureChat is a WhatsApp-style messenger I built for a **cryptography course project**. Many users on
-laptops and Android phones talk through one **multi-threaded TCP server**. Every message is
+different computers talk through one **multi-threaded TCP server**. Every message is
 **end-to-end encrypted**, so even the server that stores and forwards the messages **cannot read them**.
 
 The cryptography comes from the course: **Diffie-Hellman, RSA (implemented by hand), AES, and SHA-256**,
@@ -39,7 +39,7 @@ combined the way real secure messengers combine them.
 | 🎙️ **Voice messages** | Record up to 60 s; picks the real microphone automatically. |
 | 😀 **Stickers + voice stickers** | 16 stickers and 10 sound stickers (Ta-da!, Clap!, Boing…). |
 | 📬 **Offline delivery** | Messages wait on the server (encrypted) until the friend signs in. |
-| 💻📱 **Multi-device** | Same account on laptop and phone; history syncs, still end-to-end encrypted. |
+| 💻 **Multi-device** | Same account on several computers; history syncs, still end-to-end encrypted. |
 | 🌐 **Download website** | The server also hosts a page where friends download a ready-to-run app. |
 
 <p align="center">
@@ -95,7 +95,7 @@ python client.py                    # open as many clients as you like
 2. Press **+ Friend** and type a friend's 6-digit ID. They accept it under **Friend requests**.
 3. Chat, or use **Image**, **Voice** or **Sticker**. Tick **Encryption details** to see the ciphertext and signatures.
 
-**Android:** run `client.py` in the **Pydroid 3** app. See [SETUP_PHONE_AND_INTERNET.md](SETUP_PHONE_AND_INTERNET.md).
+**Several computers / over the internet:** see [SETUP_NETWORK.md](SETUP_NETWORK.md).
 
 ### Making the server public
 1. Expose port `5555` with a tunnel such as **[playit.gg](https://playit.gg)**. It gives you an address like `xyz.gl.at.ply.gg:12345`.
@@ -103,7 +103,7 @@ python client.py                    # open as many clients as you like
    ```bash
    python tools/build_release.py xyz.gl.at.ply.gg 12345
    ```
-3. Upload `dist/SecureChat-Windows.zip` and `dist/SecureChat-Android.zip` to a GitHub Release, then commit `docs/server.json`.
+3. Upload `dist/SecureChat-Windows.zip` to a GitHub Release, then commit `docs/server.json`.
    The website on **GitHub Pages** (`docs/`) links to the latest release.
 
 ## Project structure
@@ -111,7 +111,7 @@ python client.py                    # open as many clients as you like
 ```
 SecureChat/
 ├── server.py            # multi-threaded TCP server: accounts, friends, groups, encrypted storage
-├── client.py            # Tkinter app: chats, photos, voice, stickers (Windows / Android)
+├── client.py            # Tkinter desktop app: chats, photos, voice, stickers
 ├── crypto_utils.py      # DH, RSA (by hand), AES, SHA-256 / PBKDF2, signatures, Base64
 ├── protocol.py          # TCP framing + Diffie-Hellman encrypted channel
 ├── website.py           # local download website (built into server.py)

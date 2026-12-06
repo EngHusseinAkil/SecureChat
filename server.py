@@ -2,7 +2,7 @@
 server.py  -  SecureChat multi-client TCP server
 =================================================
 
-- Listens on all network cards (0.0.0.0): computers and phones on the same
+- Listens on all network cards (0.0.0.0): computers on the same
   Wi-Fi, or on the same Tailscale network over the internet, can connect.
 - Every client gets its own THREAD (threading library), so many users can be
   online at the same time.
