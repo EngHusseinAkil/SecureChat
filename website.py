@@ -104,8 +104,8 @@ WINDOWS_README = """SecureChat for Windows
 
 3. Press "+ Friend" and type your friend's 6-digit ID. They accept it in "Friend requests".
 
-If it can't connect: you must be on the same Wi-Fi as the server, or have Tailscale
-running (for the internet). See the website for details.
+If it says "Could not connect": the server computer is probably switched off at the
+moment - try again later, or ask the person who runs the server.
 """
 
 ZIP_NAME = "SecureChat-Windows.zip"
