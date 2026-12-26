@@ -118,7 +118,7 @@
       <div>
         <h1>Private chat for <span>our group</span>.</h1>
         <p class="lead">Messages, photos, voice messages and stickers, end-to-end encrypted.
-          Not even the server can read them. A desktop app for Windows.</p>
+          The server stores them without holding the keys. A desktop app for Windows.</p>
         <div class="buttons">
           <a class="btn btn-primary" id="dl-win" href="#install">
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="white" d="M0 2.8l8.2-1.1v7.9H0zm9.2-1.3L20 0v9.6H9.2zM0 10.4h8.2v7.9L0 17.2zm9.2 0H20V20l-10.8-1.5z"/></svg>
@@ -218,7 +218,7 @@
       <div class="card"><h3>Only the members can read</h3>
         <p>Every message, photo and voice note is encrypted with AES. The AES key is locked with each member's RSA public key.</p></div>
       <div class="card"><h3>Signed by the sender</h3>
-        <p>Each message carries an RSA signature of its SHA-256 hash, so a "signature verified" tick means nobody changed it.</p></div>
+        <p>Each encrypted message is signed with RSA and SHA-256. The app checks it with the key it saved for that contact, and warns you if the key changes.</p></div>
     </div>
     <div class="methods">
       <span class="chip" style="background:#7c3aed">Diffie-Hellman</span>

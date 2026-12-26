@@ -6,6 +6,9 @@ server_data.json.tmp
 users.json
 # your saved server address / username
 client_settings.json
+# your contacts' saved public keys
+known_keys.json
+known_keys.json.*.tmp
 
 # --- build output ---
 dist/

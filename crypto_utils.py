@@ -13,12 +13,12 @@ Methods from the course that are used here:
         - PBKDF2-SHA256 turns the password into an auth key + an AES key ON THE
           CLIENT (the password itself is never sent)
         - the server stores only a salted hash of the auth key
-        - makes a fingerprint (digest) of every message for the digital signature
+        - makes a digest of every encrypted message for the digital signature
 
   3. RSA (Lab 7/8/9) - our own implementation, same idea as the lab code
         - every user has an RSA key pair (public key shared, private key kept)
         - the AES key of every message is encrypted with the receiver's PUBLIC key
-        - the sender SIGNS the SHA-256 hash of the message with his PRIVATE key
+        - the sender SIGNS the SHA-256 hash of the ENCRYPTED message with his PRIVATE key
 
   4. AES (Lab 6/9) - CBC mode, from the pycryptodome library (same as the lab)
         - encrypts the actual message text (end-to-end, layer 2)
@@ -30,6 +30,7 @@ Methods from the course that are used here:
 
 import base64
 import hashlib
+import json
 import secrets
 
 import sys
@@ -259,25 +260,33 @@ def decrypt_private_key(blob: dict, enc_key: bytes):
 def key_fingerprint(public_key) -> str:
     """Short SHA-256 fingerprint of a public key, so users can compare keys."""
     e, n = public_key
-    h = sha256_hex(f"{e}:{n}")[:16].upper()
-    return " ".join(h[i:i + 4] for i in range(0, 16, 4))
+    h = sha256_hex(f"{e}:{n}")[:32].upper()
+    return " ".join(h[i:i + 4] for i in range(0, 32, 4))
+
+
+def valid_public_key(key) -> bool:
+    """Reject keys that would make the encryption or the signatures useless (for example e = 1)."""
+    return (isinstance(key, (list, tuple)) and len(key) == 2 and all(type(x) is int for x in key)
+            and key[0] == RSA_E and key[1].bit_length() >= RSA_BITS - 2 and key[1] % 2 == 1)
 
 
 # ---------------------------------------------------------------------------
 # 5. Digital signature = SHA-256 + RSA
 # ---------------------------------------------------------------------------
 
-def sign(text: str, private_key) -> int:
-    """Hash the message, then 'encrypt' the hash with the PRIVATE key."""
+def sign(data: bytes, private_key) -> int:
+    """Hash the data, then 'encrypt' the hash with the PRIVATE key."""
     d, n = private_key
-    h = int.from_bytes(sha256_bytes(text.encode("utf-8")), "big") % n
+    h = int.from_bytes(sha256_bytes(data), "big") % n
     return pow(h, d, n)
 
 
-def verify(text: str, signature: int, public_key) -> bool:
-    """Anyone with the PUBLIC key can check: signature^e mod n == hash(message)."""
+def verify(data: bytes, signature: int, public_key) -> bool:
+    """Anyone with the PUBLIC key can check: signature^e mod n == hash(data)."""
     e, n = public_key
-    h = int.from_bytes(sha256_bytes(text.encode("utf-8")), "big") % n
+    if type(signature) is not int or not 0 < signature < n:
+        return False
+    h = int.from_bytes(sha256_bytes(data), "big") % n
     return pow(signature, e, n) == h
 
 
@@ -300,14 +309,45 @@ def aes_decrypt(key: bytes, iv: bytes, ciphertext: bytes) -> bytes:
 # 7. End-to-end message encryption (hybrid encryption: RSA + AES + SHA-256)
 # ---------------------------------------------------------------------------
 
-def encrypt_message(text: str, sender_private_key, recipients: dict) -> dict:
+SIGNATURE_VERSION = 2
+
+
+def signed_bytes(payload: dict, sender: str, to: str) -> bytes:
+    """Exactly what the signature covers.
+
+    It is the ENCRYPTED message, so the signature tells the server nothing about
+    the text (version 1 signed the text itself, and the server could test guesses
+    such as "ok" against it). It also covers who sent it and to which chat, so the
+    server cannot move a message to another sender or another chat.
     """
-    recipients = {username: public_key}
+    fields = [sender, to, payload["iv"], payload["ciphertext"], sorted(payload["keys"].items())]
+    return b"SecureChat message v2\n" + json.dumps(fields, separators=(",", ":")).encode("ascii")
+
+
+def check_signature(payload: dict, sender: str, to: str, saved_key) -> str:
+    """saved_key: the sender's key saved on THIS computer, never one attached to the message.
+
+    Returns "ok", "bad", or "old" (a message from before version 2: its signature
+    does not say who it was for, so it is never shown as verified).
+    """
+    try:
+        if "v" not in payload:
+            return "old"
+        if payload["v"] != SIGNATURE_VERSION or saved_key is None:
+            return "bad"
+        return "ok" if verify(signed_bytes(payload, sender, to), payload["signature"], saved_key) else "bad"
+    except (KeyError, TypeError, AttributeError, ValueError):
+        return "bad"
+
+
+def encrypt_message(text: str, sender_private_key, recipients: dict, sender: str, to: str) -> dict:
+    """
+    recipients = {username: public_key};  to = friend name or group id
 
     1. make a new random AES-128 key for this message
     2. encrypt the text with AES-CBC
     3. encrypt the AES key with the RSA public key of EACH recipient
-    4. sign SHA-256(text) with the sender's RSA private key
+    4. sign SHA-256(encrypted message + sender + chat) with the sender's RSA private key
     """
     aes_key = get_random_bytes(16)
     iv, ciphertext = aes_encrypt(aes_key, text.encode("utf-8"))
@@ -315,19 +355,19 @@ def encrypt_message(text: str, sender_private_key, recipients: dict) -> dict:
     encrypted_keys = {
         user: rsa_encrypt_int(key_as_int, pub) for user, pub in recipients.items()
     }
-    return {
+    payload = {
+        "v": SIGNATURE_VERSION,
         "iv": b64e(iv),
         "ciphertext": b64e(ciphertext),
         "keys": encrypted_keys,
-        "signature": sign(text, sender_private_key),
     }
+    payload["signature"] = sign(signed_bytes(payload, sender, to), sender_private_key)
+    return payload
 
 
-def decrypt_message(payload: dict, my_username: str, my_private_key, sender_public_key):
-    """Reverse of encrypt_message. Returns (text, signature_is_valid)."""
+def decrypt_message(payload: dict, my_username: str, my_private_key) -> str:
+    """Reverse of encrypt_message. The signature is checked separately (check_signature)."""
     encrypted_key = payload["keys"][my_username]
     key_as_int = rsa_decrypt_int(encrypted_key, my_private_key)
     aes_key = key_as_int.to_bytes(16, "big")
-    text = aes_decrypt(aes_key, b64d(payload["iv"]), b64d(payload["ciphertext"])).decode("utf-8")
-    valid = sender_public_key is not None and verify(text, payload["signature"], sender_public_key)
-    return text, valid
+    return aes_decrypt(aes_key, b64d(payload["iv"]), b64d(payload["ciphertext"])).decode("utf-8")

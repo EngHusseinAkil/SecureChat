@@ -19,7 +19,8 @@ Sending a message (end-to-end encryption, hybrid RSA + AES + SHA-256):
   - a random AES-128 key encrypts the text
   - the AES key is encrypted with the RSA PUBLIC key of every member
     (and our own, so we can read our sent messages on another device)
-  - SHA-256 of the text is signed with our RSA PRIVATE key
+  - SHA-256 of the ENCRYPTED message (+ sender and chat) is signed with our RSA PRIVATE key
+  - signatures are checked with the contact key saved on this computer (keybook.py)
   -> the server only stores and forwards ciphertext.
 
 Threads: the window runs in the main thread (Tkinter is NOT thread-safe);
@@ -42,6 +43,7 @@ from tkinter import filedialog, messagebox, simpledialog
 
 import crypto_utils as cu
 import protocol
+from keybook import KeyBook
 
 try:  # Pillow: shrinks photos before sending and shows JPEG images (optional but recommended)
     from PIL import Image, ImageOps, ImageTk
@@ -56,6 +58,7 @@ except Exception:          # not installed, or no audio system
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 SETTINGS_FILE = os.path.join(APP_DIR, "client_settings.json")
+KEYS_FILE = os.path.join(APP_DIR, "known_keys.json")   # contacts' public keys, see keybook.py
 STICKER_DIR = os.path.join(APP_DIR, "stickers")
 SOUND_DIR = os.path.join(APP_DIR, "sounds")
 MAX_IMAGE_BYTES = 3 * 1024 * 1024      # after compression
@@ -290,6 +293,10 @@ def button(parent, text, command, bg=ACCENT, fg="white", **kw):
                      relief="flat", cursor="hand2", padx=kw.pop("padx", 10), pady=kw.pop("pady", 3), **kw)
 
 
+def two_lines(fingerprint):
+    return fingerprint[:19] + "\n" + fingerprint[20:]
+
+
 def load_settings():
     try:
         with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
@@ -461,7 +468,10 @@ class SecureChatApp:
             if mode == "signin":
                 # decrypt our RSA private key with the key made from the password
                 private_key = cu.decrypt_private_key(reply["enc_private"], enc_key)
-                public_key = tuple(reply["pubkey"])
+                # our public key comes from our own private key, not from the server
+                public_key = (cu.RSA_E, private_key[1])
+                if tuple(reply["pubkey"]) != public_key:
+                    raise ValueError("the server sent a wrong public key for your account")
             self.events.put(("logged_in", channel, reply["username"], reply["id"], private_key, public_key))
         except Exception as e:  # show any problem to the user
             if sock:
@@ -472,6 +482,12 @@ class SecureChatApp:
     # Main chat screen
     # ======================================================================
     def start_session(self, channel, username, user_id, private_key, public_key):
+        try:
+            self.keybook = KeyBook(KEYS_FILE, public_key)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            channel.close()
+            self.auth_btn.config(state="normal", text="Create account" if self.mode == "signup" else "Sign in")
+            return self.login_error(f"Cannot read your saved contact keys (known_keys.json): {e}")
         self.session += 1
         self.channel = channel
         self.connected = True
@@ -481,7 +497,6 @@ class SecureChatApp:
         self.public_key = tuple(public_key)
         self.friends = {}        # name -> {"id", "online"}
         self.groups = {}         # gid -> {"name", "owner", "members"}
-        self.keys = {}           # name -> RSA public key (e, n)
         self.online = set()
         self.requests_in = []
         self.requests_out = []
@@ -536,8 +551,8 @@ class SecureChatApp:
                                        selectforeground="white")
         self.contact_list.pack(fill="both", expand=True, padx=6)
         self.contact_list.bind("<<ListboxSelect>>", self.on_select_contact)
-        tk.Label(side, text=f"My key fingerprint:\n{cu.key_fingerprint(self.public_key)}", font=FONT_SMALL,
-                 bg=BG_SIDEBAR, fg=TEXT_GREY, justify="left", anchor="w").pack(fill="x", padx=12, pady=8)
+        tk.Label(side, text=f"My key fingerprint:\n{two_lines(cu.key_fingerprint(self.public_key))}",
+                 font=FONT_SMALL, bg=BG_SIDEBAR, fg=TEXT_GREY, justify="left", anchor="w").pack(fill="x", padx=12, pady=8)
 
         # ---- right: conversation ----
         right = tk.Frame(body, bg=BG_CHAT)
@@ -705,12 +720,19 @@ class SecureChatApp:
             button(self.header_buttons, "+ Member", self.add_member, font=FONT_SMALL).pack(side="right")
         else:
             status = "online" if cid in self.online else "offline - will get your messages later"
-            fp = cu.key_fingerprint(self.keys[cid]) if cid in self.keys else "-"
+            if cid in self.keybook.pending:
+                key_text = "KEY CHANGED - check it before you write"
+            elif self.keybook.is_compared(cid):
+                key_text = "key compared ✓"
+            else:
+                key_text = "key saved, not compared yet"
             fid = self.friends.get(cid, {}).get("id", "?")
             self.chat_title.config(text=cid)
-            self.chat_subtitle.config(text=f"ID #{fid}   |   {status}   |   key fingerprint {fp}")
+            self.chat_subtitle.config(text=f"ID #{fid}   |   {status}   |   {key_text}")
             button(self.header_buttons, "Remove friend", self.remove_friend, bg="#94a3b8",
                    font=FONT_SMALL).pack(side="right")
+            button(self.header_buttons, "Check key", lambda: self.check_key(cid),
+                   bg=RED if cid in self.keybook.pending else ACCENT, font=FONT_SMALL).pack(side="right", padx=6)
         state = "normal" if cid is not None else "disabled"
         for widget in (self.msg_entry, self.send_btn, self.sticker_btn, self.image_btn):
             widget.config(state=state)
@@ -729,7 +751,7 @@ class SecureChatApp:
             t.insert("end", "You have no chats yet - add a friend first:\n"
                             f"give your ID  #{self.user_id}  to a friend, or press  + Friend  and type their ID.\n"
                             "When they accept, their name appears on the left and you can start chatting.\n"
-                            "Every message is end-to-end encrypted - the server cannot read it.\n", "system")
+                            "Every message is end-to-end encrypted - the server does not hold the keys.\n", "system")
         elif not self.chats.get(self.current):
             t.insert("end", "No messages yet. Messages here are end-to-end encrypted.\n", "system")
         for entry in self.chats.get(self.current, []):
@@ -772,7 +794,8 @@ class SecureChatApp:
                 self.bind_click(f"open{id(entry)}", start, "end-1c", lambda en=entry: self.open_image(en))
             elif content["t"] == "sound":
                 self.bind_click(f"snd{id(entry)}", start, "end-1c", lambda en=entry: self.play_entry(en))
-        sig = "✓ signature verified" if entry["verified"] else "✗ SIGNATURE INVALID"
+        sig = {"ok": "✓ signature verified", "old": "old message - sender not verified"}.get(
+            entry["verified"], "✗ SIGNATURE INVALID")
         meta = entry["time"]
         if content["t"] == "image":
             meta += f"   {len(entry.get('data', b'')) // 1024} KB image - click to open"
@@ -781,7 +804,7 @@ class SecureChatApp:
         elif content["t"] == "sound":
             meta += "   voice sticker - click to play"
         t.insert("end", f"{meta}   ", f"meta_{side}")
-        t.insert("end", f"{sig}\n", (f"meta_{side}",) if entry["verified"] else (f"meta_{side}", "bad"))
+        t.insert("end", f"{sig}\n", (f"meta_{side}",) if entry["verified"] != "bad" else (f"meta_{side}", "bad"))
         if self.show_details.get():
             p = entry["payload"]
             lines = [
@@ -790,7 +813,7 @@ class SecureChatApp:
                 f"IV: {p['iv']}",
                 f"AES key RSA-encrypted for: {', '.join(p['keys'])}",
                 f"SHA-256(content): {entry['hash'][:40]}...",
-                f"RSA signature: {short(p['signature'], 40)}",
+                f"RSA signature of the encrypted message: {short(p['signature'], 40)}",
             ]
             t.insert("end", "\n".join(lines) + "\n", f"detail_{side}")
 
@@ -1033,21 +1056,31 @@ class SecureChatApp:
             messagebox.showwarning("SecureChat", "Not connected to the server")
             return False
         members = self.groups[cid]["members"] if cid in self.groups else [self.username, cid]
-        recipients = {m: self.keys[m] for m in members if m in self.keys}
+        changed = [m for m in members if m in self.keybook.pending]
+        if changed:
+            for m in changed:
+                self.check_key(m)
+            if any(m in self.keybook.pending for m in members):
+                return False            # not accepted -> do not send
+        recipients = {m: self.keybook.key(m) for m in members}
+        missing = [m for m, key in recipients.items() if key is None and m != self.username]
+        if missing:
+            messagebox.showwarning("SecureChat", f"No valid public key for {', '.join(missing)}")
+            return False
         recipients[self.username] = self.public_key      # so we can read it later on any device
 
         plain = pack_content(content)
-        payload = cu.encrypt_message(plain, self.private_key, recipients)
+        payload = cu.encrypt_message(plain, self.private_key, recipients, self.username, cid)
         if not self.send({"type": "msg", "to": cid, "payload": payload}):
             return False
-        self.add_entry(cid, self.make_entry(self.username, plain, True, payload,
+        self.add_entry(cid, self.make_entry(self.username, cid, plain, "ok", payload,
                                             datetime.now().strftime("%H:%M")))
         self.refresh_contacts()
         return True
 
-    def make_entry(self, sender, plain, verified, payload, time_text):
+    def make_entry(self, sender, to, plain, verified, payload, time_text):
         content = unpack_content(plain)
-        entry = {"kind": "msg", "from": sender, "mine": sender == self.username, "time": time_text,
+        entry = {"kind": "msg", "from": sender, "to": to, "mine": sender == self.username, "time": time_text,
                  "verified": verified, "payload": payload, "hash": cu.sha256_hex(plain)}
         if content["t"] in ("image", "voice"):
             try:
@@ -1072,26 +1105,74 @@ class SecureChatApp:
         channel.close()
         self.events.put(("disconnected", session))
 
+    # ---------------------------- contact keys ----------------------------
+    def see_key(self, name, key):
+        """The server told us a contact's key: save the first one, warn if it is different later."""
+        before = self.keybook.pending.get(name)
+        try:
+            result = self.keybook.see(name, key)
+        except (OSError, ValueError) as e:
+            return self.show_notice(f"The key of {name} could not be saved: {e}")
+        if result == "changed" and self.keybook.pending[name] != before:
+            self.show_notice(f"WARNING: the key of {name} changed. Press 'Check key' before you write.")
+        elif result == "invalid":
+            self.show_notice(f"WARNING: the server sent an invalid key for {name}")
+
+    def signature_status(self, payload, sender, to):
+        """Uses only our own key or the key saved on this computer, never one from the message."""
+        key = self.public_key if sender == self.username else self.keybook.key(sender)
+        return cu.check_signature(payload, sender, to, key)
+
+    def check_key(self, name):
+        """Compare fingerprints with a contact, and accept a changed key only if they match."""
+        new = self.keybook.pending.get(name)
+        key = new or self.keybook.key(name)
+        if key is None:
+            return messagebox.showinfo("Check key", f"No key saved for {name} yet")
+        text = ""
+        if new:
+            text = (f"The server sent a DIFFERENT key for {name}.\n"
+                    "They may have made a new account, or somebody may be pretending to be them.\n\n"
+                    f"Old key:\n{two_lines(cu.key_fingerprint(self.keybook.key(name)))}\n\n")
+        text += (f"{'New key' if new else 'Key'} of {name}:\n{two_lines(cu.key_fingerprint(key))}\n\n"
+                 f"Call or meet {name} and compare this with \"My key fingerprint\" in their app. "
+                 "Do not compare it inside SecureChat.\n\nIs it exactly the same?")
+        if not messagebox.askyesno("Check key", text, icon="warning" if new else "question", default="no"):
+            return
+        try:
+            self.keybook.confirm(name, key)
+        except (OSError, ValueError) as e:
+            return messagebox.showerror("Check key", f"The key could not be saved: {e}")
+        for entries in self.chats.values():
+            for entry in entries:
+                if entry.get("from") == name:
+                    entry["verified"] = self.signature_status(entry["payload"], name, entry["to"])
+        self.render_chat()
+
     def process_message(self, m, notify):
         sender, to = m["from"], m["to"]
         mine = sender == self.username
         cid = to if to.startswith("#") else (to if mine else sender)
         try:
-            plain, ok = cu.decrypt_message(m["payload"], self.username, self.private_key,
-                                           tuple(m.get("sender_key") or ()) or None)
+            plain = cu.decrypt_message(m["payload"], self.username, self.private_key)
+            if not mine:
+                self.see_key(sender, m.get("sender_key"))
+            status = self.signature_status(m["payload"], sender, to)
         except Exception:
-            plain, ok = "[this message could not be decrypted]", False
+            plain, status = "[this message could not be decrypted]", "bad"
         stamp = m.get("time", "")
         today = datetime.now().strftime("%Y-%m-%d")
         shown = stamp[11:] if stamp.startswith(today) else stamp[5:]
-        self.add_entry(cid, self.make_entry(sender, plain, ok, m["payload"], shown), notify)
+        self.add_entry(cid, self.make_entry(sender, to, plain, status, m["payload"], shown), notify)
 
     def handle_network(self, msg):
         kind = msg.get("type")
         if kind == "state":
             self.friends = {f["name"]: f for f in msg["friends"]}
             self.groups = {g["gid"]: g for g in msg["groups"]}
-            self.keys = {name: tuple(k) for name, k in msg["keys"].items()}
+            for name, key in msg["keys"].items():
+                if name != self.username:
+                    self.see_key(name, key)
             self.online = set(msg["online"])
             self.requests_in = msg["requests_in"]
             self.requests_out = msg["requests_out"]

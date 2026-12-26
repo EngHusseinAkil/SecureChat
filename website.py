@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(APP_DIR, "web")
 
-APP_FILES = ["client.py", "crypto_utils.py", "protocol.py"]
+APP_FILES = ["client.py", "crypto_utils.py", "keybook.py", "protocol.py"]
 PACK_FOLDERS = ["stickers", "sounds"]
 REQUIREMENTS = "pycryptodome\npillow\nsounddevice\nnumpy\n"
 

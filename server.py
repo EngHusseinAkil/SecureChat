@@ -14,7 +14,7 @@ server.py  -  SecureChat multi-client TCP server
     * each user's RSA public key and AES-encrypted RSA private key
       (encrypted with a key made from the password -> the server cannot use it)
     * all messages, but ONLY as end-to-end ciphertext -> offline users get
-      their messages when they sign in, and the server cannot read any of them.
+      their messages when they sign in. The server does not hold the keys.
 
 Run:   python server.py              (chat port 5555, download website on port 8080)
        python server.py 6000 8081    (custom ports)
@@ -341,7 +341,7 @@ def handle_message(me, req):
             target = to
         record = {
             "from": me, "to": to, "time": now(), "payload": payload,
-            "sender_key": data["users"][me]["pubkey"],   # used by receivers to check the signature
+            "sender_key": data["users"][me]["pubkey"],   # only used the first time a receiver sees this sender (keybook.py)
         }
         data["messages"].append(record)
         del data["messages"][:-MAX_STORED]
