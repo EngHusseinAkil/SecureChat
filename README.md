@@ -151,5 +151,5 @@ SecureChat/
 
 ## Author
 
-**Hussein Akil**, cryptography course project, 2026.
+**Hussein Akil**, individual cryptography course project, 2026.
 Released under the [MIT License](LICENSE).
